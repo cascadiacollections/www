@@ -47,4 +47,5 @@ through 2026-12-01 23:59 America/Los_Angeles. Outside that window the banner
 and free-picks section stay hidden, including when JavaScript is off.
 `?promo=bf2026` previews them on any day. Dismiss is remembered in
 localStorage (`cc-promo-bf2026`); the preview query shows the banner again on
-the next load. No cookies, analytics, or third-party scripts.
+the next load. The promo does not set its own cookie. Page measurement is the
+Google tag in each HTML file, separate from the promo.
