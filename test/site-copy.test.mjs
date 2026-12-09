@@ -16,10 +16,13 @@ function between(html, open, close) {
 }
 
 function inlineScriptContaining(html, needle) {
-  for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
-    if (match[1].includes(needle)) return match[1];
-  }
-  assert.fail(`no inline script contains ${needle}`);
+  const needleAt = html.indexOf(needle);
+  assert.notEqual(needleAt, -1, needle);
+  const open = html.lastIndexOf("<script>", needleAt);
+  const start = open + "<script>".length;
+  const close = html.indexOf("</script>", start);
+  assert.ok(open !== -1 && close > needleAt, "inline script");
+  return html.slice(start, close);
 }
 
 function hasHttpsLink(html, { hostname, pathname, hash = "" }) {
