@@ -15,6 +15,16 @@ function between(html, open, close) {
   return html.slice(from, end);
 }
 
+function inlineScriptContaining(html, needle) {
+  const needleAt = html.indexOf(needle);
+  assert.notEqual(needleAt, -1, needle);
+  const open = html.lastIndexOf("<script>", needleAt);
+  const start = open + "<script>".length;
+  const close = html.indexOf("</script>", start);
+  assert.ok(open !== -1 && close > needleAt, "inline script");
+  return html.slice(start, close);
+}
+
 function hasHttpsLink(html, { hostname, pathname, hash = "" }) {
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
     let url;
@@ -39,23 +49,62 @@ const privacy = read("privacy.html");
 const home = read("index.html");
 
 describe("privacy policy", () => {
-  it("describes the studio site as of November 25, 2026", () => {
-    assert.match(privacy, /Last updated November 25, 2026/);
+  it("describes Google Analytics on the studio site as of December 9, 2026", () => {
+    assert.match(privacy, /Last updated December 9, 2026/);
     assert.match(privacy, /studio website at cascadiacollections\.com/);
     assert.match(privacy, /cc-promo-bf2026/);
     assert.match(privacy, /GitHub Pages/);
-    assert.match(privacy, /Cloudflare Web Analytics/);
-    assert.match(privacy, /does not fingerprint individual visitors/);
+    assert.match(privacy, /Google Analytics 4/);
+    assert.match(privacy, /G-9WN6VGT40V/);
+    assert.match(privacy, /_ga_9WN6VGT40V/);
+    assert.match(privacy, /as its processor/);
+    assert.match(privacy, /opt out/);
+    assert.doesNotMatch(privacy, /Cloudflare Web Analytics/);
+    assert.doesNotMatch(privacy, /do not set cookies/);
+    assert.doesNotMatch(privacy, /do not run analytics|do not add tracking/i);
+    assert.doesNotMatch(privacy, /Termly|February 15, 2026|prize/i);
     assert.equal(
       hasHttpsLink(privacy, {
-        hostname: "developers.cloudflare.com",
-        pathname: "/speed/observatory/rum-beacon/",
-        hash: "#privacy-information",
+        hostname: "tools.google.com",
+        pathname: "/dlpage/gaoptout",
       }),
       true,
     );
-    assert.doesNotMatch(privacy, /do not run analytics|do not add tracking/i);
-    assert.doesNotMatch(privacy, /Termly|February 15, 2026|prize/i);
+    assert.equal(
+      hasHttpsLink(privacy, {
+        hostname: "policies.google.com",
+        pathname: "/privacy",
+      }),
+      true,
+    );
+    assert.equal(
+      hasHttpsLink(privacy, {
+        hostname: "policies.google.com",
+        pathname: "/technologies/partner-sites",
+      }),
+      true,
+    );
+    assert.equal(
+      hasHttpsLink(privacy, {
+        hostname: "business.safety.google",
+        pathname: "/adsprocessorterms/",
+      }),
+      true,
+    );
+    assert.equal(
+      hasHttpsLink(privacy, {
+        hostname: "business.safety.google",
+        pathname: "/adsservices",
+      }),
+      true,
+    );
+    assert.equal(
+      hasHttpsLink(privacy, {
+        hostname: "myactivity.google.com",
+        pathname: "/",
+      }),
+      true,
+    );
   });
 
   it("points at the ShoutKit privacy pages and keeps a plain mailto", () => {
@@ -80,7 +129,7 @@ describe("privacy policy", () => {
 
   it("sends the extensionless /privacy alias to the canonical policy", () => {
     assert.match(privacy, /rel="canonical" href="https:\/\/cascadiacollections.com\/privacy.html"/);
-    const script = between(privacy, "<script>", "</script>");
+    const script = inlineScriptContaining(privacy, "location.pathname");
 
     function open(pathname, search = "", hash = "") {
       let replaced = null;
@@ -102,6 +151,17 @@ describe("privacy policy", () => {
     assert.equal(open("/privacy.html"), null);
     assert.equal(open("/privacy.html", "", "#contact"), null);
   });
+});
+
+describe("Google Analytics tag", () => {
+  for (const name of ["index.html", "privacy.html", "404.html"]) {
+    it(`places the standard gtag snippet in the head of ${name}`, () => {
+      const head = between(read(name), "<head>", "</head>");
+      assert.match(head, /src="https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-9WN6VGT40V"/);
+      assert.match(head, /function gtag\(\)\{dataLayer\.push\(arguments\);\}/);
+      assert.match(head, /gtag\('config', 'G-9WN6VGT40V'\);/);
+    });
+  }
 });
 
 describe("homepage structured data", () => {
