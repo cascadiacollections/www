@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 
 export const DAY_MS = 86_400_000;
 
+// Node's own User-Agent ("node") is refused by Cloudflare from a GitHub runner.
+export const USER_AGENT = 'cascadiacollections-certificate-check (+https://github.com/cascadiacollections/www)';
+
 /** Whole days until `validTo`; negative when it is in the past. */
 export function daysLeft(validTo, now = Date.now()) {
   const end = Date.parse(validTo);
@@ -83,9 +86,13 @@ export async function readStatus(host, timeoutMs = 20_000) {
   try {
     const response = await fetch(`https://${host}/?certificate-check=${Date.now()}`, {
       redirect: 'manual',
+      headers: { 'user-agent': USER_AGENT },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    return response.status;
+    // Cloudflare marks an answer it made itself to stop a client it takes for
+    // a bot. That says nothing about the site.
+    const mitigated = response.headers.get('cf-mitigated');
+    return mitigated ? `${response.status} from Cloudflare (${mitigated})` : response.status;
   } catch (err) {
     return `no answer (${err.cause?.code ?? err.message})`;
   }
