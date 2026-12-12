@@ -15,16 +15,6 @@ function between(html, open, close) {
   return html.slice(from, end);
 }
 
-function inlineScriptContaining(html, needle) {
-  const needleAt = html.indexOf(needle);
-  assert.notEqual(needleAt, -1, needle);
-  const open = html.lastIndexOf("<script>", needleAt);
-  const start = open + "<script>".length;
-  const close = html.indexOf("</script>", start);
-  assert.ok(open !== -1 && close > needleAt, "inline script");
-  return html.slice(start, close);
-}
-
 function hasHttpsLink(html, { hostname, pathname, hash = "" }) {
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
     let url;
@@ -128,29 +118,13 @@ describe("privacy policy", () => {
     assert.equal(pkg.htmlnano.removeComments, false);
   });
 
-  it("sends the extensionless /privacy alias to the canonical policy", () => {
-    assert.match(privacy, /rel="canonical" href="https:\/\/cascadiacollections.com\/privacy.html"/);
-    const script = inlineScriptContaining(privacy, "location.pathname");
-
-    function open(pathname, search = "", hash = "") {
-      let replaced = null;
-      const location = {
-        pathname,
-        search,
-        hash,
-        replace(url) {
-          replaced = url;
-        },
-      };
-      new Function("location", script)(location);
-      return replaced;
-    }
-
-    assert.equal(open("/privacy"), "/privacy.html");
-    assert.equal(open("/privacy/"), "/privacy.html");
-    assert.equal(open("/privacy", "?from=old", "#contact"), "/privacy.html?from=old#contact");
-    assert.equal(open("/privacy.html"), null);
-    assert.equal(open("/privacy.html", "", "#contact"), null);
+  it("uses the extensionless privacy URL that Cloudflare Pages keeps", () => {
+    assert.match(privacy, /rel="canonical" href="https:\/\/cascadiacollections.com\/privacy"/);
+    assert.doesNotMatch(privacy, /privacy\.html/);
+    assert.doesNotMatch(privacy, /location\.replace/);
+    assert.match(privacy, /href="\/privacy" aria-current="page"/);
+    assert.match(home, /href="\/privacy">Privacy/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/cascadiacollections.com\/privacy<\/loc>/);
   });
 });
 
