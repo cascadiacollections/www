@@ -31,7 +31,7 @@ export function daysLeft(validTo, now = Date.now()) {
 /** The problem with a certificate, or null when it is good. */
 export function certificateProblem({ host, validTo, error }, minDays, now = Date.now()) {
   if (!validTo) {
-    return `${host}: no certificate (${error ?? 'no answer'})`;
+    return `${host}: no valid certificate (${error ?? 'no answer'})`;
   }
   const days = daysLeft(validTo, now);
   if (Number.isNaN(days)) {
@@ -57,20 +57,20 @@ export function statusProblem(host, status) {
   return `${host}: the site answered ${status}`;
 }
 
-/** Read the certificate that `origin` serves for `host`, valid or not. */
+/**
+ * Read the certificate that `origin` serves for `host`. Node checks it as a
+ * browser would; one that is expired or for another name comes back as an
+ * error code (CERT_HAS_EXPIRED, ERR_TLS_CERT_ALTNAME_INVALID) and no date.
+ */
 export function readCertificate(host, origin, timeoutMs = 15_000) {
   return new Promise((resolve) => {
-    const socket = tls.connect(
-      { host: origin, port: 443, servername: host, rejectUnauthorized: false, timeout: timeoutMs },
-      () => {
-        const cert = socket.getPeerCertificate();
-        const error = socket.authorized ? null : String(socket.authorizationError);
-        socket.end();
-        resolve({ host, validTo: cert?.valid_to ?? null, error });
-      },
-    );
+    const socket = tls.connect({ host: origin, port: 443, servername: host, timeout: timeoutMs }, () => {
+      const cert = socket.getPeerCertificate();
+      socket.end();
+      resolve({ host, validTo: cert?.valid_to ?? null, error: null });
+    });
     socket.on('timeout', () => socket.destroy(new Error('timed out')));
-    socket.on('error', (err) => resolve({ host, validTo: null, error: err.message }));
+    socket.on('error', (err) => resolve({ host, validTo: null, error: err.code ?? err.message }));
   });
 }
 

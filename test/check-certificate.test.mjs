@@ -43,10 +43,14 @@ test('a certificate for another name is a problem even with days left', () => {
   assert.match(problem, /not valid for this name \(ERR_TLS_CERT_ALTNAME_INVALID\)/);
 });
 
-test('no certificate at all is a problem', () => {
+test('a refused or missing certificate is a problem', () => {
+  assert.equal(
+    certificateProblem({ host: 'example.com', validTo: null, error: 'CERT_HAS_EXPIRED' }, 14, now),
+    'example.com: no valid certificate (CERT_HAS_EXPIRED)',
+  );
   assert.match(
     certificateProblem({ host: 'example.com', validTo: null, error: 'timed out' }, 14, now),
-    /no certificate \(timed out\)/,
+    /no valid certificate \(timed out\)/,
   );
   assert.match(
     certificateProblem({ host: 'example.com', validTo: 'garbage', error: null }, 14, now),
