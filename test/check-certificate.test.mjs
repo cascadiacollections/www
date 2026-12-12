@@ -5,7 +5,8 @@ import { DAY_MS, certificateProblem, daysLeft, statusProblem } from '../scripts/
 
 const now = Date.parse('2026-12-12T19:00:00Z');
 // The form Node gives for a certificate's end date.
-const at = (days) => new Date(now + days * DAY_MS).toUTCString().replace(/^\w+, (\d+) (\w+) (\d+) (.*)$/, '$2 $1 $4 $3');
+const at = (days) =>
+  new Date(now + days * DAY_MS).toUTCString().replace(/^\w+, (\d+) (\w+) (\d+) (.*)$/, '$2 $1 $4 $3');
 
 test('daysLeft counts whole days and goes negative after the end', () => {
   assert.equal(daysLeft(at(30), now), 30);
@@ -26,25 +27,31 @@ test('a certificate close to its end is a problem', () => {
 
 test('a certificate that ran out says so, whatever the TLS error', () => {
   const problem = certificateProblem(
-  { host: 'example.com', validTo: 'Dec 12 16:54:50 2026 GMT', error: 'CERT_HAS_EXPIRED' },
-  14,
-  now,
+    { host: 'example.com', validTo: 'Dec 12 16:54:50 2026 GMT', error: 'CERT_HAS_EXPIRED' },
+    14,
+    now,
   );
   assert.equal(problem, 'example.com: the certificate ran out on Dec 12 16:54:50 2026 GMT');
 });
 
 test('a certificate for another name is a problem even with days left', () => {
   const problem = certificateProblem(
-  { host: 'example.com', validTo: at(60), error: 'ERR_TLS_CERT_ALTNAME_INVALID' },
-  14,
-  now,
+    { host: 'example.com', validTo: at(60), error: 'ERR_TLS_CERT_ALTNAME_INVALID' },
+    14,
+    now,
   );
   assert.match(problem, /not valid for this name \(ERR_TLS_CERT_ALTNAME_INVALID\)/);
 });
 
 test('no certificate at all is a problem', () => {
-  assert.match(certificateProblem({ host: 'example.com', validTo: null, error: 'timed out' }, 14, now), /no certificate \(timed out\)/);
-  assert.match(certificateProblem({ host: 'example.com', validTo: 'garbage', error: null }, 14, now), /cannot read the end date/);
+  assert.match(
+    certificateProblem({ host: 'example.com', validTo: null, error: 'timed out' }, 14, now),
+    /no certificate \(timed out\)/,
+  );
+  assert.match(
+    certificateProblem({ host: 'example.com', validTo: 'garbage', error: null }, 14, now),
+    /cannot read the end date/,
+  );
 });
 
 test('the site must answer with a page or a redirect', () => {

@@ -23,7 +23,7 @@ export const DAY_MS = 86_400_000;
 export function daysLeft(validTo, now = Date.now()) {
   const end = Date.parse(validTo);
   if (Number.isNaN(end)) {
-  return Number.NaN;
+    return Number.NaN;
   }
   return Math.floor((end - now) / DAY_MS);
 }
@@ -31,20 +31,20 @@ export function daysLeft(validTo, now = Date.now()) {
 /** The problem with a certificate, or null when it is good. */
 export function certificateProblem({ host, validTo, error }, minDays, now = Date.now()) {
   if (!validTo) {
-  return `${host}: no certificate (${error ?? 'no answer'})`;
+    return `${host}: no certificate (${error ?? 'no answer'})`;
   }
   const days = daysLeft(validTo, now);
   if (Number.isNaN(days)) {
-  return `${host}: cannot read the end date "${validTo}"`;
+    return `${host}: cannot read the end date "${validTo}"`;
   }
   if (days < 0) {
-  return `${host}: the certificate ran out on ${validTo}`;
+    return `${host}: the certificate ran out on ${validTo}`;
   }
   if (error) {
-  return `${host}: the certificate is not valid for this name (${error})`;
+    return `${host}: the certificate is not valid for this name (${error})`;
   }
   if (days < minDays) {
-  return `${host}: the certificate has ${days} day(s) left (${validTo}), fewer than ${minDays}`;
+    return `${host}: the certificate has ${days} day(s) left (${validTo}), fewer than ${minDays}`;
   }
   return null;
 }
@@ -52,7 +52,7 @@ export function certificateProblem({ host, validTo, error }, minDays, now = Date
 /** The problem with an HTTP status from the site, or null when it is good. */
 export function statusProblem(host, status) {
   if (Number.isInteger(status) && status >= 200 && status < 400) {
-  return null;
+    return null;
   }
   return `${host}: the site answered ${status}`;
 }
@@ -60,64 +60,64 @@ export function statusProblem(host, status) {
 /** Read the certificate that `origin` serves for `host`, valid or not. */
 export function readCertificate(host, origin, timeoutMs = 15_000) {
   return new Promise((resolve) => {
-  const socket = tls.connect(
-  { host: origin, port: 443, servername: host, rejectUnauthorized: false, timeout: timeoutMs },
-  () => {
-  const cert = socket.getPeerCertificate();
-  const error = socket.authorized ? null : String(socket.authorizationError);
-  socket.end();
-  resolve({ host, validTo: cert?.valid_to ?? null, error });
-  },
-  );
-  socket.on('timeout', () => socket.destroy(new Error('timed out')));
-  socket.on('error', (err) => resolve({ host, validTo: null, error: err.message }));
+    const socket = tls.connect(
+      { host: origin, port: 443, servername: host, rejectUnauthorized: false, timeout: timeoutMs },
+      () => {
+        const cert = socket.getPeerCertificate();
+        const error = socket.authorized ? null : String(socket.authorizationError);
+        socket.end();
+        resolve({ host, validTo: cert?.valid_to ?? null, error });
+      },
+    );
+    socket.on('timeout', () => socket.destroy(new Error('timed out')));
+    socket.on('error', (err) => resolve({ host, validTo: null, error: err.message }));
   });
 }
 
 /** Ask the public site for a page no cache can hold. */
 export async function readStatus(host, timeoutMs = 20_000) {
   try {
-  const response = await fetch(`https://${host}/?certificate-check=${Date.now()}`, {
-  redirect: 'manual',
-  signal: AbortSignal.timeout(timeoutMs),
-  });
-  return response.status;
+    const response = await fetch(`https://${host}/?certificate-check=${Date.now()}`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return response.status;
   } catch (err) {
-  return `no answer (${err.cause?.code ?? err.message})`;
+    return `no answer (${err.cause?.code ?? err.message})`;
   }
 }
 
 async function main() {
   const hosts = (process.env.SITE_HOSTS ?? 'cascadiacollections.com www.cascadiacollections.com')
-  .split(/\s+/)
-  .filter(Boolean);
+    .split(/\s+/)
+    .filter(Boolean);
   const origin = process.env.ORIGIN ?? 'cascadiacollections.github.io';
   const minDays = Number(process.env.MIN_DAYS ?? 14);
   if (hosts.length === 0 || !Number.isInteger(minDays) || minDays < 0) {
-  console.error('SITE_HOSTS must name a host and MIN_DAYS must be a whole number, 0 or more.');
-  return 2;
+    console.error('SITE_HOSTS must name a host and MIN_DAYS must be a whole number, 0 or more.');
+    return 2;
   }
 
   const problems = [];
   for (const host of hosts) {
-  const certificate = await readCertificate(host, origin);
-  const certProblem = certificateProblem(certificate, minDays);
-  if (certProblem) {
-  problems.push(certProblem);
-  } else {
-  console.log(`${host}: certificate good for ${daysLeft(certificate.validTo)} more day(s)`);
-  }
-  const status = await readStatus(host);
-  const siteProblem = statusProblem(host, status);
-  if (siteProblem) {
-  problems.push(siteProblem);
-  } else {
-  console.log(`${host}: the site answered ${status}`);
-  }
+    const certificate = await readCertificate(host, origin);
+    const certProblem = certificateProblem(certificate, minDays);
+    if (certProblem) {
+      problems.push(certProblem);
+    } else {
+      console.log(`${host}: certificate good for ${daysLeft(certificate.validTo)} more day(s)`);
+    }
+    const status = await readStatus(host);
+    const siteProblem = statusProblem(host, status);
+    if (siteProblem) {
+      problems.push(siteProblem);
+    } else {
+      console.log(`${host}: the site answered ${status}`);
+    }
   }
 
   for (const problem of problems) {
-  console.error(`::error::${problem}`);
+    console.error(`::error::${problem}`);
   }
   return problems.length === 0 ? 0 : 1;
 }
