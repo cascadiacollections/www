@@ -49,11 +49,12 @@ const privacy = read("privacy.html");
 const home = read("index.html");
 
 describe("privacy policy", () => {
-  it("describes Google Analytics on the studio site as of December 9, 2026", () => {
-    assert.match(privacy, /Last updated December 9, 2026/);
+  it("describes Google Analytics on the studio site as of December 12, 2026", () => {
+    assert.match(privacy, /Last updated December 12, 2026/);
     assert.match(privacy, /studio website at cascadiacollections\.com/);
     assert.match(privacy, /cc-promo-bf2026/);
-    assert.match(privacy, /GitHub Pages/);
+    assert.match(privacy, /Cloudflare Pages hosts the site/);
+    assert.doesNotMatch(privacy, /GitHub Pages/);
     assert.match(privacy, /Google Analytics 4/);
     assert.match(privacy, /G-9WN6VGT40V/);
     assert.match(privacy, /_ga_9WN6VGT40V/);

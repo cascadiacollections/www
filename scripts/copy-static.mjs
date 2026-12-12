@@ -2,7 +2,6 @@ import { copyFile, mkdir } from "node:fs/promises";
 
 const files = [
   "404.html",
-  "CNAME",
   "browserconfig.xml",
   "favicon.ico",
   "humans.txt",

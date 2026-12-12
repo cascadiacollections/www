@@ -1,8 +1,9 @@
 # Cascadia Collections
 
 Static website for [cascadiacollections.com](https://cascadiacollections.com/),
-built with [Parcel](https://parceljs.org/) and deployed with
-[GitHub Pages](https://pages.github.com/).
+built with [Parcel](https://parceljs.org/) and hosted on
+[Cloudflare Pages](https://developers.cloudflare.com/pages/) (project
+`cascadiacollections`).
 
 ## Development
 
@@ -20,16 +21,15 @@ Run the production build and checks with:
 npm run check
 ```
 
-The output is written to `dist/`. The build copies the custom domain `CNAME`,
-the custom 404 page, crawler metadata, and legacy icon metadata alongside the
-Parcel bundles.
+The output is written to `dist/`. The build copies the custom 404 page,
+crawler metadata, and legacy icon metadata alongside the Parcel bundles.
 
 ## Deployment
 
 Pull requests run the build, dependency audit, and GitHub dependency review in
-CI. Pushes to `main` deploy to GitHub Pages through
-`.github/workflows/deploy.yml`, which uploads `dist/` as a Pages artifact.
-No secrets are required; Pages must be configured to build from GitHub Actions.
+CI. Pushes to `main` deploy automatically from the Cloudflare Pages project
+`cascadiacollections`, which is connected to `cascadiacollections/www`.
+Cloudflare runs `npm ci && npm run build` on Node.js 26 and publishes `dist/`.
 
 ## Site switches
 
