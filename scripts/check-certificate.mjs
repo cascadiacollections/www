@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 
 export const DAY_MS = 86_400_000;
 
+// Say who is asking.
+export const USER_AGENT = 'cascadiacollections-certificate-check (+https://github.com/cascadiacollections/www)';
+
 /** Whole days until `validTo`; negative when it is in the past. */
 export function daysLeft(validTo, now = Date.now()) {
   const end = Date.parse(validTo);
@@ -83,11 +86,12 @@ export async function readStatus(host, timeoutMs = 20_000) {
   try {
     const response = await fetch(`https://${host}/?certificate-check=${Date.now()}`, {
       redirect: 'manual',
+      headers: { 'user-agent': USER_AGENT },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    return response.status;
+    return { status: response.status, mitigated: response.headers.get('cf-mitigated') };
   } catch (err) {
-    return `no answer (${err.cause?.code ?? err.message})`;
+    return { status: `no answer (${err.cause?.code ?? err.message})`, mitigated: null };
   }
 }
 
@@ -116,9 +120,14 @@ async function main() {
   // What a visitor gets: the certificate each name presents, and a page.
   for (const host of hosts) {
     await check(host, host, host);
-    const status = await readStatus(host);
+    const { status, mitigated } = await readStatus(host);
     const siteProblem = statusProblem(host, status);
-    if (siteProblem) {
+    if (mitigated) {
+      // Cloudflare stopped this client itself (it challenges GitHub's
+      // runners), so the answer says nothing about the site. The certificate
+      // checks do not pass through it.
+      console.log(`::warning::${host}: Cloudflare answered ${status} itself (${mitigated}); the page was not read`);
+    } else if (siteProblem) {
       problems.push(siteProblem);
     } else {
       console.log(`${host}: the site answered ${status}`);
