@@ -10,9 +10,13 @@
 // for a page that cannot come from a cache.
 //
 // Settings (environment):
-//   SITE_HOSTS  names to check, separated by spaces
-//   ORIGIN      the GitHub Pages host that serves them
-//   MIN_DAYS    fail when the certificate has fewer days left than this
+//   SITE_HOSTS    names a visitor uses, separated by spaces
+//   ORIGIN        the GitHub Pages host behind them
+//   ORIGIN_HOSTS  names whose certificate is also read at ORIGIN. Only the
+//                 Pages custom domain: GitHub drops a name from its
+//                 certificate when the name stops pointing at GitHub, as www
+//                 does while Cloudflare redirects it.
+//   MIN_DAYS      fail when a certificate has fewer days left than this
 
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
@@ -88,10 +92,10 @@ export async function readStatus(host, timeoutMs = 20_000) {
 }
 
 async function main() {
-  const hosts = (process.env.SITE_HOSTS ?? 'cascadiacollections.com www.cascadiacollections.com')
-    .split(/\s+/)
-    .filter(Boolean);
+  const list = (value) => value.split(/\s+/).filter(Boolean);
+  const hosts = list(process.env.SITE_HOSTS ?? 'cascadiacollections.com www.cascadiacollections.com');
   const origin = process.env.ORIGIN ?? 'cascadiacollections.github.io';
+  const originHosts = list(process.env.ORIGIN_HOSTS ?? 'cascadiacollections.com');
   const minDays = Number(process.env.MIN_DAYS ?? 14);
   if (hosts.length === 0 || !Number.isInteger(minDays) || minDays < 0) {
     console.error('SITE_HOSTS must name a host and MIN_DAYS must be a whole number, 0 or more.');
@@ -99,14 +103,19 @@ async function main() {
   }
 
   const problems = [];
-  for (const host of hosts) {
-    const certificate = await readCertificate(host, origin);
-    const certProblem = certificateProblem(certificate, minDays);
-    if (certProblem) {
-      problems.push(certProblem);
+  const check = async (label, host, connectTo) => {
+    const certificate = await readCertificate(host, connectTo);
+    const problem = certificateProblem({ ...certificate, host: label }, minDays);
+    if (problem) {
+      problems.push(problem);
     } else {
-      console.log(`${host}: certificate good for ${daysLeft(certificate.validTo)} more day(s)`);
+      console.log(`${label}: certificate good for ${daysLeft(certificate.validTo)} more day(s)`);
     }
+  };
+
+  // What a visitor gets: the certificate each name presents, and a page.
+  for (const host of hosts) {
+    await check(host, host, host);
     const status = await readStatus(host);
     const siteProblem = statusProblem(host, status);
     if (siteProblem) {
@@ -114,6 +123,12 @@ async function main() {
     } else {
       console.log(`${host}: the site answered ${status}`);
     }
+  }
+  // What GitHub Pages holds. When Cloudflare is in front of a name, the
+  // visitor sees Cloudflare's certificate, and only this shows the one
+  // behind it getting old.
+  for (const host of originHosts) {
+    await check(`${host} at ${origin}`, host, origin);
   }
 
   for (const problem of problems) {
