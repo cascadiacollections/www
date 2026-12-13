@@ -183,9 +183,9 @@ describe("Google Analytics tag", () => {
       assert.notEqual(src, -1);
       assert.ok(guard < src);
       for (const host of PRODUCTION_HOSTS) {
-        assert.match(head, new RegExp(`location\\.hostname === '${host}'`));
+        assert.ok(head.includes(`location.hostname === '${host}'`));
       }
-      assert.match(head, new RegExp(`gtag\\('config', '${GA_ID}'\\);`));
+      assert.ok(head.includes(`gtag('config', '${GA_ID}');`));
     });
   }
 
