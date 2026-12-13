@@ -2,14 +2,25 @@
 <html lang="en">
 
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-9WN6VGT40V"></script>
+  <!-- Google tag (gtag.js). Production hosts only. -->
   <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-9WN6VGT40V');
+    (function () {
+      const production =
+        location.hostname === 'cascadiacollections.com' ||
+        location.hostname === 'www.cascadiacollections.com';
+      if (!production) return;
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        window.dataLayer.push(arguments);
+      }
+      window.gtag = gtag;
+      gtag('js', new Date());
+      gtag('config', 'G-9WN6VGT40V');
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=G-9WN6VGT40V';
+      document.head.appendChild(s);
+    })();
   </script>
   <meta charset="utf-8">
   <title>Page Not Found - Cascadia Collections</title>

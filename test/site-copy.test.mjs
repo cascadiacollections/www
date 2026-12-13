@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 function read(name) {
   return readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
@@ -128,13 +129,99 @@ describe("privacy policy", () => {
   });
 });
 
+const GA_ID = "G-9WN6VGT40V";
+const GA_SRC = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
+const PRODUCTION_HOSTS = ["cascadiacollections.com", "www.cascadiacollections.com"];
+
+function analyticsBootstrap(html) {
+  const head = between(html, "<head>", "</head>");
+  const match = head.match(/<script>\s*(\(function \(\) \{[\s\S]*?\}\)\(\);)\s*<\/script>/);
+  assert.ok(match, "missing production-host GA bootstrap");
+  return match[1];
+}
+
+function runBootstrap(source, hostname) {
+  const created = [];
+  const sandbox = {
+    location: { hostname },
+    document: {
+      createElement(tag) {
+        assert.equal(tag, "script");
+        return { async: false, src: "" };
+      },
+      head: {
+        appendChild(node) {
+          created.push(node);
+        },
+      },
+    },
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  return { created, dataLayer: sandbox.dataLayer, gtag: sandbox.gtag };
+}
+
 describe("Google Analytics tag", () => {
-  for (const name of ["index.html", "privacy.html", "404.html"]) {
-    it(`places the standard gtag snippet in the head of ${name}`, () => {
-      const head = between(read(name), "<head>", "</head>");
-      assert.match(head, /src="https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-9WN6VGT40V"/);
-      assert.match(head, /function gtag\(\)\{dataLayer\.push\(arguments\);\}/);
-      assert.match(head, /gtag\('config', 'G-9WN6VGT40V'\);/);
+  const pages = ["index.html", "privacy.html", "404.html"].map((name) => ({
+    name,
+    html: read(name),
+  }));
+
+  it("uses the same production-host bootstrap on every page", () => {
+    const bootstraps = pages.map(({ html }) => analyticsBootstrap(html));
+    assert.equal(new Set(bootstraps).size, 1);
+  });
+
+  for (const { name, html } of pages) {
+    it(`does not request gtag.js before the production-host check in ${name}`, () => {
+      const head = between(html, "<head>", "</head>");
+      assert.doesNotMatch(html, /<script\b[^>]*\ssrc=["']https:\/\/www\.googletagmanager\.com/);
+      const guard = head.indexOf("if (!production) return;");
+      const src = head.indexOf(GA_SRC);
+      assert.notEqual(guard, -1);
+      assert.notEqual(src, -1);
+      assert.ok(guard < src);
+      for (const host of PRODUCTION_HOSTS) {
+        assert.match(head, new RegExp(`location\\.hostname === '${host}'`));
+      }
+      assert.match(head, new RegExp(`gtag\\('config', '${GA_ID}'\\);`));
+    });
+  }
+
+  const bootstrap = analyticsBootstrap(read("index.html"));
+
+  for (const hostname of PRODUCTION_HOSTS) {
+    it(`loads gtag.js on ${hostname}`, () => {
+      const { created, dataLayer, gtag } = runBootstrap(bootstrap, hostname);
+      assert.equal(created.length, 1);
+      assert.equal(created[0].async, true);
+      assert.equal(created[0].src, GA_SRC);
+      assert.equal(typeof gtag, "function");
+      assert.equal(dataLayer.length, 2);
+      assert.equal(dataLayer[0][0], "js");
+      assert.equal(typeof dataLayer[0][1].getTime, "function");
+      assert.ok(Math.abs(dataLayer[0][1].getTime() - Date.now()) < 5000);
+      assert.equal(dataLayer[1][0], "config");
+      assert.equal(dataLayer[1][1], GA_ID);
+    });
+  }
+
+  for (const hostname of [
+    "localhost",
+    "127.0.0.1",
+    "cascadiacollections.pages.dev",
+    "abc123.cascadiacollections.pages.dev",
+    "preview.pages.dev",
+    "notwww.cascadiacollections.com",
+    "cascadiacollections.com.evil.example",
+    "",
+  ]) {
+    it(`does not load or configure GA on ${hostname || "(empty hostname)"}`, () => {
+      const { created, dataLayer, gtag } = runBootstrap(bootstrap, hostname);
+      assert.deepEqual(created, []);
+      assert.equal(dataLayer, undefined);
+      assert.equal(gtag, undefined);
     });
   }
 });
