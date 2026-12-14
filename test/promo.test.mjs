@@ -4,6 +4,7 @@ import {
   isPromoPreview,
   isPromoWindow,
   mountPromo,
+  pageStorage,
   promoConfig,
   promoState,
   readDismissed,
@@ -165,6 +166,25 @@ describe("mountPromo", () => {
     again.banner.listeners.keydown({ key: "Escape", preventDefault() { prevented = true; } });
     assert.equal(prevented, true);
     assert.equal(again.banner.hidden, true);
+  });
+
+  it("still mounts when the browser blocks localStorage", () => {
+    // Chrome with cookies blocked, or a sandboxed frame, throws on the read itself.
+    const blocked = {
+      get localStorage() {
+        throw new Error("SecurityError: Failed to read the 'localStorage' property from 'Window'");
+      },
+    };
+    assert.equal(pageStorage(blocked), null);
+    assert.equal(pageStorage(undefined), null);
+    const storage = { getItem() {}, setItem() {} };
+    assert.equal(pageStorage({ localStorage: storage }), storage);
+
+    const page = harness({ search: "?promo=bf2026" });
+    mountPromo(page.doc, pageStorage(blocked), { now: new Date("2026-11-23T12:00:00.000Z") });
+    assert.equal(page.banner.hidden, false);
+    page.button.listeners.click();
+    assert.equal(page.banner.hidden, true);
   });
 
   it("keeps a dismissed banner hidden during the real window", () => {
