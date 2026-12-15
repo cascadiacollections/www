@@ -1,8 +1,8 @@
 name: Certificate
 
-# Once a day: fail when the certificate GitHub Pages serves for the site is
-# close to its end, or when the site does not answer. GitHub mails the
-# failure. See scripts/check-certificate.mjs for why.
+# Once a day: fail when the certificate the site serves is close to its end,
+# or when the site does not answer. GitHub mails the failure. See
+# scripts/check-certificate.mjs for why.
 
 on:
   schedule:

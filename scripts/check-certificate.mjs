@@ -2,20 +2,16 @@
 // Fails when the site's certificate is close to its end, or when the site
 // does not answer.
 //
-// The site is GitHub Pages behind Cloudflare. GitHub Pages renews its own
-// Let's Encrypt certificate, and that can fail without any notice. On
-// 2026-12-12 the certificate ran out, and Cloudflare answered 526 for every
+// On 2026-12-12 the site was GitHub Pages behind Cloudflare. GitHub Pages
+// renews its own Let's Encrypt certificate, and that failed without any
+// notice: the certificate ran out, and Cloudflare answered 526 for every
 // request that was not in its cache. Cached pages kept loading, so nobody saw
-// it. This check looks at the certificate at GitHub Pages directly, and asks
-// for a page that cannot come from a cache.
+// it. Cloudflare Pages has hosted the site since then, and Cloudflare issues
+// the certificate a visitor sees. This check reads that certificate for each
+// name, and asks for a page that cannot come from a cache.
 //
 // Settings (environment):
 //   SITE_HOSTS    names a visitor uses, separated by spaces
-//   ORIGIN        the GitHub Pages host behind them
-//   ORIGIN_HOSTS  names whose certificate is also read at ORIGIN. Only the
-//                 Pages custom domain: GitHub drops a name from its
-//                 certificate when the name stops pointing at GitHub, as www
-//                 does while Cloudflare redirects it.
 //   MIN_DAYS      fail when a certificate has fewer days left than this
 
 import tls from 'node:tls';
@@ -65,13 +61,13 @@ export function statusProblem(host, status) {
 }
 
 /**
- * Read the certificate that `origin` serves for `host`. Node checks it as a
- * browser would; one that is expired or for another name comes back as an
- * error code (CERT_HAS_EXPIRED, ERR_TLS_CERT_ALTNAME_INVALID) and no date.
+ * Read the certificate that `host` serves. Node checks it as a browser would;
+ * one that is expired or for another name comes back as an error code
+ * (CERT_HAS_EXPIRED, ERR_TLS_CERT_ALTNAME_INVALID) and no date.
  */
-export function readCertificate(host, origin, timeoutMs = 15_000) {
+export function readCertificate(host, timeoutMs = 15_000) {
   return new Promise((resolve) => {
-    const socket = tls.connect({ host: origin, port: 443, servername: host, timeout: timeoutMs }, () => {
+    const socket = tls.connect({ host, port: 443, servername: host, timeout: timeoutMs }, () => {
       const cert = socket.getPeerCertificate();
       socket.end();
       resolve({ host, validTo: cert?.valid_to ?? null, error: null });
@@ -98,8 +94,6 @@ export async function readStatus(host, timeoutMs = 20_000) {
 async function main() {
   const list = (value) => value.split(/\s+/).filter(Boolean);
   const hosts = list(process.env.SITE_HOSTS ?? 'cascadiacollections.com www.cascadiacollections.com');
-  const origin = process.env.ORIGIN ?? 'cascadiacollections.github.io';
-  const originHosts = list(process.env.ORIGIN_HOSTS ?? 'cascadiacollections.com');
   const minDays = Number(process.env.MIN_DAYS ?? 14);
   if (hosts.length === 0 || !Number.isInteger(minDays) || minDays < 0) {
     console.error('SITE_HOSTS must name a host and MIN_DAYS must be a whole number, 0 or more.');
@@ -107,19 +101,15 @@ async function main() {
   }
 
   const problems = [];
-  const check = async (label, host, connectTo) => {
-    const certificate = await readCertificate(host, connectTo);
-    const problem = certificateProblem({ ...certificate, host: label }, minDays);
+  // What a visitor gets: the certificate each name presents, and a page.
+  for (const host of hosts) {
+    const certificate = await readCertificate(host);
+    const problem = certificateProblem(certificate, minDays);
     if (problem) {
       problems.push(problem);
     } else {
-      console.log(`${label}: certificate good for ${daysLeft(certificate.validTo)} more day(s)`);
+      console.log(`${host}: certificate good for ${daysLeft(certificate.validTo)} more day(s)`);
     }
-  };
-
-  // What a visitor gets: the certificate each name presents, and a page.
-  for (const host of hosts) {
-    await check(host, host, host);
     const { status, mitigated } = await readStatus(host);
     const siteProblem = statusProblem(host, status);
     if (mitigated) {
@@ -133,13 +123,6 @@ async function main() {
       console.log(`${host}: the site answered ${status}`);
     }
   }
-  // What GitHub Pages holds. When Cloudflare is in front of a name, the
-  // visitor sees Cloudflare's certificate, and only this shows the one
-  // behind it getting old.
-  for (const host of originHosts) {
-    await check(`${host} at ${origin}`, host, origin);
-  }
-
   for (const problem of problems) {
     console.error(`::error::${problem}`);
   }

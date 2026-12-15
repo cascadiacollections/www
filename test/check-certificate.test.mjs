@@ -65,3 +65,12 @@ test('the site must answer with a page or a redirect', () => {
   assert.equal(statusProblem('example.com', 404), 'example.com: the site answered 404');
   assert.match(statusProblem('example.com', 'no answer (ENOTFOUND)'), /no answer/);
 });
+
+test('the check reads the certificate visitors get, not the old GitHub Pages origin', async () => {
+  // Cloudflare Pages has served the site since 2026-12-12. GitHub Pages no
+  // longer has the custom domain and will not renew its old certificate for
+  // it, so reading that certificate would fail the day it runs low.
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../scripts/check-certificate.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /github\.io|ORIGIN/);
+});

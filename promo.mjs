@@ -135,6 +135,17 @@ export function mountPromo(doc, storage, { now = new Date(), search, config = pr
   return state;
 }
 
+// Reading `localStorage` itself throws a SecurityError when the browser blocks
+// storage for the site (cookies blocked, or a sandboxed frame). Treat that as
+// no storage, so the promo still mounts and dismiss still works for the view.
+export function pageStorage(view) {
+  try {
+    return view?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 if (typeof document !== "undefined") {
-  mountPromo(document, localStorage);
+  mountPromo(document, pageStorage(document.defaultView));
 }

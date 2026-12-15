@@ -114,6 +114,17 @@ describe("privacy policy", () => {
     assert.doesNotMatch(privacy, /\[email&#160;protected\]|cfemail|email-decode/);
   });
 
+  it("keeps every mailto link on every page out of Cloudflare's email obfuscation", () => {
+    // Cloudflare rewrites a bare address into "[email protected]" and a link to
+    // /cdn-cgi/l/email-protection, which needs its own script to read.
+    for (const name of ["index.html", "privacy.html", "404.html"]) {
+      const html = read(name);
+      const links = [...html.matchAll(/<a\b[^>]*href="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>/g)];
+      const wrapped = [...html.matchAll(/<!--email_off-->(<a\b[^>]*href="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>)<!--\/email_off-->/g)];
+      assert.equal(wrapped.length, links.length, `${name}: a mailto link outside <!--email_off-->`);
+    }
+  });
+
   it("keeps HTML comments so the Cloudflare email_off markers survive the build", () => {
     const pkg = JSON.parse(read("package.json"));
     assert.equal(pkg.htmlnano.removeComments, false);
@@ -224,6 +235,13 @@ describe("Google Analytics tag", () => {
       assert.equal(gtag, undefined);
     });
   }
+});
+
+describe("404 page", () => {
+  it("puts its content in a main landmark", () => {
+    const body = between(read("404.html"), "<body>", "</body>");
+    assert.match(body, /^\s*<main>[\s\S]*<h1>Page not found<\/h1>[\s\S]*<\/main>\s*$/);
+  });
 });
 
 describe("homepage structured data", () => {
