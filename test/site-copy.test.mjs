@@ -155,7 +155,7 @@ describe("SIR privacy policy", () => {
   it("describes the app: no collection, settings on the device, the stream server", () => {
     assert.match(sir, /Last updated December 16, 2026/);
     assert.match(sir, /no analytics, no crash reporting, and no advertising/);
-    assert.match(sir, /broadcast\.shoutcheap\.com/);
+    assert.ok(sir.includes("the station's broadcast server at broadcast.shoutcheap.com."));
     assert.match(sir, /IP address/);
     assert.doesNotMatch(sir, /Radio Browser|iTunes/);
   });
