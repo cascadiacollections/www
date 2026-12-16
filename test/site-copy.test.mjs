@@ -117,7 +117,7 @@ describe("privacy policy", () => {
   it("keeps every mailto link on every page out of Cloudflare's email obfuscation", () => {
     // Cloudflare rewrites a bare address into "[email protected]" and a link to
     // /cdn-cgi/l/email-protection, which needs its own script to read.
-    for (const name of ["index.html", "privacy.html", "404.html"]) {
+    for (const name of ["index.html", "privacy.html", "sir-privacy.html", "404.html"]) {
       const html = read(name);
       const links = [...html.matchAll(/<a\b[^>]*href="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>/g)];
       const wrapped = [...html.matchAll(/<!--email_off-->(<a\b[^>]*href="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>)<!--\/email_off-->/g)];
@@ -137,6 +137,27 @@ describe("privacy policy", () => {
     assert.match(privacy, /href="\/privacy" aria-current="page"/);
     assert.match(home, /href="\/privacy">Privacy/);
     assert.match(read("sitemap.xml"), /<loc>https:\/\/cascadiacollections.com\/privacy<\/loc>/);
+  });
+});
+
+describe("SIR privacy policy", () => {
+  const sir = read("sir-privacy.html");
+
+  it("lives at the extensionless URL the iOS app links to", () => {
+    // sir-ios Settings > Privacy Policy opens this URL; App Review checks it.
+    assert.match(sir, /rel="canonical" href="https:\/\/cascadiacollections.com\/sir-privacy"/);
+    assert.doesNotMatch(sir, /sir-privacy\.html/);
+    assert.match(privacy, /href="\/sir-privacy"/);
+    assert.match(read("package.json"), /parcel build [^"]*sir-privacy\.html/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/cascadiacollections.com\/sir-privacy<\/loc>/);
+  });
+
+  it("describes the app: no collection, settings on the device, the stream server", () => {
+    assert.match(sir, /Last updated December 16, 2026/);
+    assert.match(sir, /no analytics, no crash reporting, and no advertising/);
+    assert.match(sir, /broadcast\.shoutcheap\.com/);
+    assert.match(sir, /IP address/);
+    assert.doesNotMatch(sir, /Radio Browser|iTunes/);
   });
 });
 
@@ -174,7 +195,7 @@ function runBootstrap(source, hostname) {
 }
 
 describe("Google Analytics tag", () => {
-  const pages = ["index.html", "privacy.html", "404.html"].map((name) => ({
+  const pages = ["index.html", "privacy.html", "sir-privacy.html", "404.html"].map((name) => ({
     name,
     html: read(name),
   }));

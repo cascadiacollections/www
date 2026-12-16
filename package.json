@@ -14,7 +14,7 @@
     "npm": ">=10"
   },
   "scripts": {
-    "build": "parcel build index.html privacy.html && node scripts/copy-static.mjs",
+    "build": "parcel build index.html privacy.html sir-privacy.html && node scripts/copy-static.mjs",
     "check": "npm test && npm run build",
     "test": "node --test",
     "start": "parcel index.html --open"
