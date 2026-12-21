@@ -94,7 +94,7 @@ export async function readStatus(host, timeoutMs = 20_000) {
 async function main() {
   const list = (value) => value.split(/\s+/).filter(Boolean);
   const hosts = list(process.env.SITE_HOSTS ?? 'cascadiacollections.com www.cascadiacollections.com');
-  const minDays = Number(process.env.MIN_DAYS ?? 14);
+  const minDays = Number((process.env.MIN_DAYS ?? '14').trim() || NaN);
   if (hosts.length === 0 || !Number.isInteger(minDays) || minDays < 0) {
     console.error('SITE_HOSTS must name a host and MIN_DAYS must be a whole number, 0 or more.');
     return 2;

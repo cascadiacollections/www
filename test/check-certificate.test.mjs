@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
 import { DAY_MS, certificateProblem, daysLeft, statusProblem } from '../scripts/check-certificate.mjs';
@@ -73,4 +74,16 @@ test('the check reads the certificate visitors get, not the old GitHub Pages ori
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../scripts/check-certificate.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /github\.io|ORIGIN/);
+});
+
+test('blank MIN_DAYS is a configuration error', () => {
+  for (const value of ['', '   ']) {
+    const result = spawnSync(process.execPath, [
+      '--permission', '--allow-fs-read=.', 'scripts/check-certificate.mjs',
+    ], {
+      cwd: new URL('../', import.meta.url),
+      env: { SITE_HOSTS: 'example.com', MIN_DAYS: value },
+    });
+    assert.equal(result.status, 2);
+  }
 });
