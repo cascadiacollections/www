@@ -54,8 +54,9 @@ export function certificateProblem({ host, validTo, error }, minDays, now = Date
 
 /** The problem with an HTTP status from the site, or null when it is good. */
 export function statusProblem(host, status) {
+  // 204 and 205 provide neither a page nor a redirect.
   // This unconditional request has no cached page to reuse on 304 Not Modified.
-  if (Number.isInteger(status) && status >= 200 && status < 400 && status !== 304) {
+  if (Number.isInteger(status) && status >= 200 && status < 400 && ![204, 205, 304].includes(status)) {
     return null;
   }
   return `${host}: the site answered ${status}`;
