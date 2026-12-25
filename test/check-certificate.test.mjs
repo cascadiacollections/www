@@ -61,6 +61,8 @@ test('a refused or missing certificate is a problem', () => {
 
 test('the site must answer with a page or a redirect', () => {
   assert.equal(statusProblem('example.com', 200), null);
+  assert.equal(statusProblem('example.com', 204), 'example.com: the site answered 204');
+  assert.equal(statusProblem('example.com', 205), 'example.com: the site answered 205');
   assert.equal(statusProblem('www.example.com', 301), null);
   assert.equal(statusProblem('example.com', 304), 'example.com: the site answered 304');
   assert.equal(statusProblem('example.com', 526), 'example.com: the site answered 526');
