@@ -61,11 +61,15 @@ test('a refused or missing certificate is a problem', () => {
 
 test('the site must answer with a page or a redirect', () => {
   assert.equal(statusProblem('example.com', 200), null);
-  assert.equal(statusProblem('example.com', 204), 'example.com: the site answered 204');
-  assert.equal(statusProblem('example.com', 205), 'example.com: the site answered 205');
-  assert.equal(statusProblem('example.com', 206), 'example.com: the site answered 206');
-  assert.equal(statusProblem('www.example.com', 301), null);
-  assert.equal(statusProblem('example.com', 304), 'example.com: the site answered 304');
+  for (const status of [201, 202, 203, 204, 205, 206, 207, 208, 226]) {
+    assert.equal(statusProblem('example.com', status), `example.com: the site answered ${status}`);
+  }
+  for (const status of [301, 302, 303, 307, 308]) {
+    assert.equal(statusProblem('www.example.com', status), null);
+  }
+  for (const status of [300, 304, 305, 306]) {
+    assert.equal(statusProblem('example.com', status), `example.com: the site answered ${status}`);
+  }
   assert.equal(statusProblem('example.com', 526), 'example.com: the site answered 526');
   assert.equal(statusProblem('example.com', 404), 'example.com: the site answered 404');
   assert.match(statusProblem('example.com', 'no answer (ENOTFOUND)'), /no answer/);
