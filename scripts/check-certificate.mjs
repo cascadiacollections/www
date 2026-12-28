@@ -53,11 +53,12 @@ export function certificateProblem({ host, validTo, error }, minDays, now = Date
 }
 
 /** The problem with an HTTP status from the site, or null when it is good. */
-export function statusProblem(host, status) {
+export function statusProblem(host, status, location) {
   // Only a normal page (200) or an HTTP redirect (301, 302, 303, 307, 308)
   // satisfies this unconditional GET request.
-  if ([200, 301, 302, 303, 307, 308].includes(status)) {
-    return null;
+  if (status === 200) return null;
+  if ([301, 302, 303, 307, 308].includes(status)) {
+    return location?.trim() ? null : `${host}: the site answered ${status} without a Location header`;
   }
   return `${host}: the site answered ${status}`;
 }
@@ -87,7 +88,11 @@ export async function readStatus(host, timeoutMs = 20_000) {
       headers: { 'user-agent': USER_AGENT },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    return { status: response.status, mitigated: response.headers.get('cf-mitigated') };
+    return {
+      status: response.status,
+      location: response.headers.get('location'),
+      mitigated: response.headers.get('cf-mitigated'),
+    };
   } catch (err) {
     return { status: `no answer (${err.cause?.code ?? err.message})`, mitigated: null };
   }
@@ -115,8 +120,8 @@ async function main() {
     } else {
       console.log(`${host}: certificate good for ${daysLeft(certificate.validTo)} more day(s)`);
     }
-    const { status, mitigated } = await readStatus(host);
-    const siteProblem = statusProblem(host, status);
+    const { status, location, mitigated } = await readStatus(host);
+    const siteProblem = statusProblem(host, status, location);
     if (mitigated) {
       // Cloudflare stopped this client itself (it challenges GitHub's
       // runners), so the answer says nothing about the site. The certificate

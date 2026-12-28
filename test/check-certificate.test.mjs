@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
-import { DAY_MS, certificateProblem, daysLeft, statusProblem } from '../scripts/check-certificate.mjs';
+import { DAY_MS, certificateProblem, daysLeft, readStatus, statusProblem } from '../scripts/check-certificate.mjs';
 
 const now = Date.parse('2026-12-12T19:00:00Z');
 // The form Node gives for a certificate's end date.
@@ -65,7 +65,7 @@ test('the site must answer with a page or a redirect', () => {
     assert.equal(statusProblem('example.com', status), `example.com: the site answered ${status}`);
   }
   for (const status of [301, 302, 303, 307, 308]) {
-    assert.equal(statusProblem('www.example.com', status), null);
+    assert.equal(statusProblem('www.example.com', status, '/home'), null);
   }
   for (const status of [300, 304, 305, 306]) {
     assert.equal(statusProblem('example.com', status), `example.com: the site answered ${status}`);
@@ -73,6 +73,18 @@ test('the site must answer with a page or a redirect', () => {
   assert.equal(statusProblem('example.com', 526), 'example.com: the site answered 526');
   assert.equal(statusProblem('example.com', 404), 'example.com: the site answered 404');
   assert.match(statusProblem('example.com', 'no answer (ENOTFOUND)'), /no answer/);
+});
+
+test('a redirect needs a nonblank Location header', async (t) => {
+  const host = 'example.com';
+  const fetch = t.mock.method(globalThis, 'fetch');
+  for (const headers of [{}, { Location: ' ' }, { Location: '/home' }]) {
+    fetch.mock.mockImplementation(async () => new Response(null, { status: 302, headers }));
+    const { status, location } = await readStatus(host);
+    const problem = statusProblem(host, status, location);
+    if (headers.Location === '/home') assert.equal(problem, null);
+    else assert.match(problem, /302.*Location/);
+  }
 });
 
 test('the check reads the certificate visitors get, not the old GitHub Pages origin', async () => {
